@@ -95,6 +95,7 @@ struct Radio {
     Lane main, reads;
     bool paused = false, quit = false;
     unsigned epoch = 0;
+    unsigned readerEpoch = 0;
     StreamSocket socket{nullptr};
     DataReader reader{nullptr};
     DataWriter writer{nullptr};
@@ -163,15 +164,17 @@ struct Radio {
         if (reads.thread.joinable()) reads.thread.join();
         main.thread.join();
     }
-    void stop(Sint64 id, const char *reason) {
+    void stop(const char *reason) {
         interrupt(reason);
-        main.queue.push_back({id,"disconnect","",epoch});
+        // The generation is already invalid. Serialize physical teardown
+        // before any reconnect without waiting for a worker on an idle link.
+        main.queue.push_back({0,"disconnect","",epoch});
         changed.notify_all();
     }
     void cancel(Sint64 id) {
         Lock lock(mutex);
         for (auto l : {&main,&reads}) {
-            if (l->current == id) { stop(0, "disconnected"); return; }
+            if (l->current == id) { stop("disconnected"); return; }
             for (auto i = l->queue.begin(); i != l->queue.end(); ++i)
                 if (i->id == id) { l->queue.erase(i); return; }
         }
@@ -179,12 +182,17 @@ struct Radio {
     void submit(Sint64 id, const char *name, const void *buf, int n) {
         Lock lock(mutex);
         if (!bt_valid(mode,name,buf,n)) return bt_error(id,"invalid");
-        if (!strcmp(name,"disconnect")) return stop(id,"disconnected");
+        if (!strcmp(name,"disconnect")) {
+            stop("disconnected");
+            bt_text(id,"");
+            return;
+        }
         if (paused) {
             if (!strcmp(name,"status")) bt_text(id,"paused"); else bt_error(id,"paused");
             return;
         }
         Lane &lane = mode == BT_CLASSIC && !strcmp(name,"read") ? reads : main;
+        if (&lane == &reads && (!reader || readerEpoch != epoch)) return bt_error(id,"disconnected");
         const size_t limit = mode == BT_CLASSIC ? 5 : 8;
         if ((&lane == &reads && (lane.current || !lane.queue.empty())) ||
             lane.queue.size() + (lane.current != 0) >= limit)
@@ -230,7 +238,7 @@ struct Radio {
             if (error && j.epoch == epoch) {
                 bt_error(j.id, error);
                 if (socket && (!strcmp(error,"unavailable") || !strcmp(error,"disconnected"))) {
-                    stop(0,"disconnected");
+                    stop("disconnected");
                     moi_service_emit(mount,"disconnected","stream");
                 }
             }
@@ -240,10 +248,10 @@ struct Radio {
     }
 
     void process(Job const &j) {
-        if (j.name == "disconnect") { reset(); if (j.id) bt_text(j.id,""); return; }
+        if (j.name == "disconnect") { reset(); return; }
         if (mode == BT_CLASSIC && j.name == "read") {
             DataReader r{nullptr};
-            { Lock lock(mutex); r = reader; }
+            { Lock lock(mutex); if (readerEpoch == j.epoch) r = reader; }
             if (!r) throw "disconnected";
             auto count = wait(j,r.LoadAsync(std::stoi(j.data)));
             if (!count) throw "disconnected";
@@ -325,6 +333,7 @@ struct Radio {
             peer = device;
             socket = stream;
             reader = input;
+            readerEpoch = j.epoch;
             writer = output;
         }
         if (!bt_text(j.id,"")) reset();
@@ -467,7 +476,7 @@ void active(void *p, bool enabled) {
     auto r = (Radio *)p;
     Lock lock(r->mutex);
     r->paused = !enabled;
-    if (!enabled) r->stop(0,"paused");
+    if (!enabled) r->stop("paused");
 }
 void cancel(void *p, Sint64 id) { ((Radio *)p)->cancel(id); }
 void command(void *p, Sint64 id, const char *name, const void *buf, int n, int) {
