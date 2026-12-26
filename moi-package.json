@@ -1,0 +1,80 @@
+{
+  "name": "moi-bluetooth",
+  "version": "0.1.0",
+  "native": {
+    "abi": 2,
+    "sdk": {
+      "min": "2.8.0",
+      "before": "3.0.0"
+    },
+    "targets": {
+      "android-arm64-v8a": {
+        "sources": [
+          "android/java/org/moi/bluetooth/Host.java",
+          "android/java/org/moi/bluetooth/Classic.java",
+          "android/java/org/moi/bluetooth/SerialLink.java"
+        ]
+      },
+      "android-x86_64": {
+        "sources": [
+          "android/java/org/moi/bluetooth/Host.java",
+          "android/java/org/moi/bluetooth/Classic.java",
+          "android/java/org/moi/bluetooth/SerialLink.java"
+        ]
+      }
+    },
+    "android": {
+      "views": {
+        "moi-bluetooth": "org.moi.bluetooth.Classic"
+      },
+      "permissions": [
+        {
+          "name": "android.permission.BLUETOOTH",
+          "maxSdkVersion": 30
+        },
+        "android.permission.BLUETOOTH_CONNECT"
+      ]
+    }
+  },
+  "features": {
+    "discovery": {
+      "description": "Foreground Bluetooth Classic discovery. Adds scanning and legacy location declarations. Requires androidNeverForLocation.",
+      "libraries": [
+        "moi-bluetooth/discovery"
+      ],
+      "native": {
+        "targets": {
+          "android-arm64-v8a": {
+            "sources": [
+              "android/java/org/moi/bluetooth/Discovery.java"
+            ]
+          },
+          "android-x86_64": {
+            "sources": [
+              "android/java/org/moi/bluetooth/Discovery.java"
+            ]
+          }
+        },
+        "android": {
+          "views": {
+            "moi-bluetooth-discovery": "org.moi.bluetooth.Discovery"
+          },
+          "permissions": [
+            {
+              "name": "android.permission.BLUETOOTH_ADMIN",
+              "maxSdkVersion": 30
+            },
+            {
+              "name": "android.permission.ACCESS_FINE_LOCATION",
+              "maxSdkVersion": 30
+            },
+            {
+              "name": "android.permission.BLUETOOTH_SCAN",
+              "usesPermissionFlags": "neverForLocation"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

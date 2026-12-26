@@ -1,0 +1,25 @@
+name: Test Bluetooth sessions
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  sessions:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: package
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: moi-meta/moi
+          ref: c937c80c099ee722cb57729262f2ea2fe6102119
+          path: sdk
+          persist-credentials: false
+      - name: Compile providers and exercise an interruptible peer
+        working-directory: package
+        run: |
+          sdk=../sdk/platforms/android/app/src/views/java/org/moi/scheme
+          jar="$ANDROID_HOME/platforms/android-35/android.jar"
+          javac -cp "$jar" -d out "$sdk/MoiView.java" "$sdk/MoiService.java" native/android/java/org/moi/bluetooth/*.java tests/*.java
+          java -cp out:"$jar" org.moi.bluetooth.SerialCheck

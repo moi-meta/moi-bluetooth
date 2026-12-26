@@ -1,0 +1,5 @@
+(library (moi-bluetooth discovery)
+  (export service scan!)
+  (import (chezscheme) (prefix (moi view) view/))
+  (define (service key owner) (view/native-service key "moi-bluetooth-discovery" "" owner))
+  (define (scan! key) (view/service-command! key "scan" #vu8() 30000)))

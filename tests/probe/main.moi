@@ -1,0 +1,27 @@
+(import
+  moi
+  moi/view
+  (open moi/test)
+  moi-bluetooth:bluetooth)
+
+(test "Device lists retain addresses, Unicode names and pairing"
+  (expect (bluetooth/devices (string->utf8 "[[\"00:12:34:56:78:9A\",\"Café\",true]]"))
+    => (vector (vector "00:12:34:56:78:9A" "Café" #t)))
+  (expect-raises error? (bluetooth/devices (string->utf8 "[[]]")))
+  (expect-raises error? (bluetooth/read! :radio 65537 100))
+  (expect-raises error? (bluetooth/write! :radio #vu8() 100))
+  (expect-raises error? (bluetooth/connect! :radio "no" "" 100)))
+
+(defevent update [model event]
+  (on :native-service [:radio "ready" sdk]
+    => (unless (bluetooth/status! :radio) (error :probe "missing radio"))
+       model)
+  (on :service-reply [:radio id :done bytes]
+    => (moi/log-line (string-append "Radio " (utf8->string bytes)))
+       (moi/log-line "PASS package probe")
+       model)
+  (else => model))
+
+(defview screen [model]
+  (bluetooth/service :radio (view/label :label "Bluetooth probe")))
+(view/run 0 update screen)

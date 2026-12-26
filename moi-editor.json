@@ -1,0 +1,175 @@
+{
+  "schema": 2,
+  "libraries": {
+    "moi-bluetooth": {
+      "service": {
+        "summary": "Mount a secure Bluetooth Classic service on a view. Wait for the ready event carrying the Android API level.",
+        "returns": "The owner with a mounted service.",
+        "example": "(@ :radio content)",
+        "parameters": {
+          "key": {
+            "type": "symbol",
+            "description": "Stable service key from the mounted view."
+          },
+          "owner": {
+            "type": "view",
+            "description": "View node that owns this service."
+          }
+        },
+        "platforms": "Android ARM64 and x86-64, API 26 or higher.",
+        "since": "0.1.0"
+      },
+      "status!": {
+        "summary": "Read adapter availability and current grants without asking for permission.",
+        "returns": "A request ID or #f. A successful reply contains UTF-8 ready, unsupported, disabled, paused, connect-denied or scan-denied.",
+        "example": "(@ :radio)",
+        "parameters": {
+          "key": {
+            "type": "symbol",
+            "description": "Stable service key from the mounted view."
+          }
+        },
+        "platforms": "Android ARM64 and x86-64, API 26 or higher.",
+        "since": "0.1.0"
+      },
+      "paired!": {
+        "summary": "List paired Classic devices. Request BLUETOOTH_CONNECT first on Android 12 and later.",
+        "returns": "A request ID or #f. Pass successful bytes to devices.",
+        "example": "(@ :radio)",
+        "parameters": {
+          "key": {
+            "type": "symbol",
+            "description": "Stable service key from the mounted view."
+          }
+        },
+        "platforms": "Android ARM64 and x86-64, API 26 or higher.",
+        "since": "0.1.0"
+      },
+      "devices": {
+        "summary": "Parse a successful paired or discovery reply.",
+        "returns": "A vector of vectors holding address, name and a paired boolean.",
+        "example": "(@ bytes)",
+        "parameters": {
+          "bytes": {
+            "type": "bytevector",
+            "description": "Binary request payload or device list reply as applicable."
+          }
+        },
+        "platforms": "Android ARM64 and x86-64, API 26 or higher.",
+        "since": "0.1.0"
+      },
+      "connect!": {
+        "summary": "Open a secure RFCOMM socket to an already paired device. Stop any discovery first.",
+        "returns": "A request ID or #f. Wait for done before sending or reading.",
+        "example": "(@ :radio address \"00001101-0000-1000-8000-00805f9b34fb\" 15000)",
+        "parameters": {
+          "key": {
+            "type": "symbol",
+            "description": "Stable service key from the mounted view."
+          },
+          "address": {
+            "type": "string",
+            "description": "Bluetooth device address from the platform."
+          },
+          "uuid": {
+            "type": "string",
+            "description": "Full canonical 128-bit service UUID."
+          },
+          "timeout-ms": {
+            "type": "integer",
+            "description": "Deadline in milliseconds from 1 through 600000."
+          }
+        },
+        "platforms": "Android ARM64 and x86-64, API 26 or higher.",
+        "since": "0.1.0"
+      },
+      "read!": {
+        "summary": "Read once without blocking the UI. One pending read per service. Cancellation or timeout closes the connection.",
+        "returns": "A request ID or #f. Successful replies contain 1 to limit bytes.",
+        "example": "(@ :radio 4096 30000)",
+        "parameters": {
+          "key": {
+            "type": "symbol",
+            "description": "Stable service key from the mounted view."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum read length from 1 through 65536."
+          },
+          "timeout-ms": {
+            "type": "integer",
+            "description": "Deadline in milliseconds from 1 through 600000."
+          }
+        },
+        "platforms": "Android ARM64 and x86-64, API 26 or higher.",
+        "since": "0.1.0"
+      },
+      "write!": {
+        "summary": "Send 1–65536 bytes in order. A busy link rejects overload. Cancellation or timeout closes the socket.",
+        "returns": "A request ID or #f. Done means flushed locally. Confirm delivery with the peer protocol.",
+        "example": "(@ :radio payload 5000)",
+        "parameters": {
+          "key": {
+            "type": "symbol",
+            "description": "Stable service key from the mounted view."
+          },
+          "bytes": {
+            "type": "bytevector",
+            "description": "Binary request payload or device list reply as applicable."
+          },
+          "timeout-ms": {
+            "type": "integer",
+            "description": "Deadline in milliseconds from 1 through 600000."
+          }
+        },
+        "platforms": "Android ARM64 and x86-64, API 26 or higher.",
+        "since": "0.1.0"
+      },
+      "disconnect!": {
+        "summary": "Close the current connection and cancel pending transfers. Safe to repeat.",
+        "returns": "A request ID or #f. Successful replies contain no bytes.",
+        "example": "(@ :radio)",
+        "parameters": {
+          "key": {
+            "type": "symbol",
+            "description": "Stable service key from the mounted view."
+          }
+        },
+        "platforms": "Android ARM64 and x86-64, API 26 or higher.",
+        "since": "0.1.0"
+      }
+    },
+    "moi-bluetooth/discovery": {
+      "service": {
+        "summary": "Mount a foreground Classic discovery service. Requires the discovery feature and location assertion.",
+        "returns": "The owner with the service attached.",
+        "example": "(@ :search content)",
+        "parameters": {
+          "key": {
+            "type": "symbol",
+            "description": "Stable service key from the mounted view."
+          },
+          "owner": {
+            "type": "view",
+            "description": "View node that owns this service."
+          }
+        },
+        "platforms": "Android ARM64 and x86-64, API 26 or higher.",
+        "since": "0.1.0"
+      },
+      "scan!": {
+        "summary": "Discover up to 128 nearby devices. Cancel via view/cancel-service-command! or leave the foreground.",
+        "returns": "A request ID or #f. Successful bytes contain a device list for bluetooth/devices.",
+        "example": "(@ :search)",
+        "parameters": {
+          "key": {
+            "type": "symbol",
+            "description": "Stable service key from the mounted view."
+          }
+        },
+        "platforms": "Android ARM64 and x86-64, API 26 or higher.",
+        "since": "0.1.0"
+      }
+    }
+  }
+}

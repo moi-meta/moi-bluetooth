@@ -1,0 +1,20 @@
+(import
+  moi
+  moi/view
+  moi-bluetooth:bluetooth
+  moi-bluetooth/discovery)
+
+(defevent update [model event]
+  (on :native-service [:search "ready" sdk]
+    => (unless (bluetooth/status! :search) (error :probe "missing search"))
+       model)
+  (on :service-reply [:search id :done bytes]
+    => (moi/log-line (string-append "Discovery " (utf8->string bytes)))
+       (moi/log-line "PASS package probe")
+       model)
+  (else => model))
+
+(defview screen [model]
+  (bluetooth/service :radio
+    (discovery/service :search (view/label :label "Discovery probe"))))
+(view/run 0 update screen)
