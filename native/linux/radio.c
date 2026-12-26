@@ -451,6 +451,9 @@ static gpointer worker(gpointer data) {
     g_clear_object(&r->objects);
     if (r->bus) g_dbus_connection_close_sync(r->bus,NULL,NULL);
     g_clear_object(&r->bus);
+    // GDBus retires proxy signal subscriptions via this thread's context.
+    // Drain their destroy notifications before the context goes away.
+    pump(r);
     g_main_context_pop_thread_default(r->context);
     return NULL;
 }

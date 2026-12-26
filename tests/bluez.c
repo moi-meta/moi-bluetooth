@@ -45,14 +45,15 @@ static GDBusMessage *respond(GDBusConnection *bus,GDBusMessage *m,gboolean incom
     const char *method = g_dbus_message_get_member(m);
     GDBusMessage *reply = g_dbus_message_new_method_reply(m);
     if (!strcmp(method,"GetManagedObjects")) {
-        g_dbus_message_set_body(reply,parse("(@a{oa{sa{sv}}} {"
+        g_autoptr(GVariant) tree = parse("(@a{oa{sa{sv}}} {"
             "'" AD "':{'org.bluez.Adapter1':{'Powered':<true>}},"
             "'" DEV "':{'org.bluez.Device1':{'Adapter':<objectpath '" AD "'>,'Paired':<true>,"
             "'Connected':<true>,'ServicesResolved':<true>,'RSSI':<int16 -62>,"
             "'Address':<'" ADDR "'>,'Alias':<'Echo'>}},"
             "'" SVC "':{'org.bluez.GattService1':{'Device':<objectpath '" DEV "'>,'UUID':<'" SID "'>}},"
             "'" CH "':{'org.bluez.GattCharacteristic1':{'Service':<objectpath '" SVC "'>,'UUID':<'" CID "'>,"
-            "'Flags':<['read','write','notify']>}}},)"));
+            "'Flags':<['read','write','notify']>}}},)");
+        g_dbus_message_set_body(reply,tree);
     } else if (!strcmp(method,"RegisterProfile")) {
         g_variant_get_child(g_dbus_message_get_body(m),0,"o",&profile);
     } else if (!strcmp(method,"ConnectProfile")) {
@@ -68,7 +69,8 @@ static GDBusMessage *respond(GDBusConnection *bus,GDBusMessage *m,gboolean incom
         g_object_unref(request);
         g_object_unref(list);
     } else if (!strcmp(method,"ReadValue")) {
-        g_dbus_message_set_body(reply,parse("([byte 0, 128, 255],)"));
+        g_autoptr(GVariant) value = parse("([byte 0, 128, 255],)");
+        g_dbus_message_set_body(reply,value);
     } else if (!strcmp(method,"WriteValue")) {
         g_autoptr(GVariant) value = g_variant_get_child_value(g_dbus_message_get_body(m),0);
         gsize n;
@@ -138,8 +140,8 @@ int main(void) {
     expect(10,true,"",0);
     g_assert_cmpint(writes,==,1);
     g_assert_cmpint(subscriptions,==,1);
-    g_dbus_connection_emit_signal(bus,NULL,CH,"org.freedesktop.DBus.Properties","PropertiesChanged",
-        parse("('org.bluez.GattCharacteristic1',{'Value':<[byte 0,128,255]>},@as [])"),NULL);
+    g_autoptr(GVariant) event = parse("('org.bluez.GattCharacteristic1',{'Value':<[byte 0,128,255]>},@as [])");
+    g_dbus_connection_emit_signal(bus,NULL,CH,"org.freedesktop.DBus.Properties","PropertiesChanged",event,NULL);
     expect(-1,true,"[\"" SID "\",\"" CID "\",[0,128,255]]",-1);
     api->command(s,11,"subscribe",SID CID "\0",73,5000);
     expect(11,true,"",0);
