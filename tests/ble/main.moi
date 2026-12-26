@@ -1,0 +1,36 @@
+(import
+  moi
+  moi/view
+  (open moi/test)
+  moi-bluetooth:bluetooth
+  moi-bluetooth/ble)
+
+(def battery "0000180f-0000-1000-8000-00805f9b34fb")
+(def level "00002a19-0000-1000-8000-00805f9b34fb")
+
+(test "Decode notifications and reject unsafe commands"
+  (expect (ble/notification (format "[\"~a\",\"~a\",[0,128,255]]" battery level))
+    => (vector battery level #vu8(0 128 255)))
+  (expect (ble/results (string->utf8 "[]")) => (vector))
+  (expect-raises error? (ble/subscribe! :ble battery "bad" #t 2000))
+  (expect-raises error? (ble/scan! :ble 99999))
+  (expect-raises error? (ble/write! :ble battery level (make-bytevector 513) 1000)))
+
+(defevent update [model event]
+  (on :native-service [:ble "ready" sdk]
+    => (unless (bluetooth/status! :ble) (error :probe "missing BLE"))
+       model)
+  (on :service-reply [:ble id :done bytes]
+    => (moi/log-line (string-append "BLE " (utf8->string bytes)))
+       (unless (ble/read! :ble battery level 5000) (error :probe "missing read"))
+       model)
+  (on :service-reply [:ble id :error bytes]
+    => (unless (member (utf8->string bytes) '("disconnected" "connect-denied" "disabled" "unsupported"))
+         (error :probe "unexpected BLE result"))
+       (moi/log-line "PASS package probe")
+       model)
+  (else => model))
+
+(defview screen [model]
+  (ble/service :ble (view/label :label "BLE probe")))
+(view/run 0 update screen)

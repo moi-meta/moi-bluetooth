@@ -170,6 +170,185 @@
         "platforms": "Android ARM64 and x86-64, API 26 or higher.",
         "since": "0.1.0"
       }
+    },
+    "moi-bluetooth/ble": {
+      "service": {
+        "summary": "Mount a foreground BLE central on a view. Select the ble feature.",
+        "returns": "The owner carrying the BLE service.",
+        "example": "(@ :peripheral owner)",
+        "parameters": {
+          "key": {
+            "type": "symbol",
+            "description": "Stable service key from the mounted view."
+          },
+          "owner": {
+            "type": "view",
+            "description": "View node that owns this service."
+          }
+        },
+        "platforms": "Android ARM64 and x86-64, API 26 or higher.",
+        "since": "0.2.0"
+      },
+      "scan!": {
+        "summary": "Scan for nearby peripherals once while disconnected. Up to 128 distinct addresses.",
+        "returns": "A request ID or #f. Decode the successful bytes with ble/results.",
+        "example": "(@ :peripheral 5000)",
+        "parameters": {
+          "key": {
+            "type": "symbol",
+            "description": "Stable service key from the mounted view."
+          },
+          "duration-ms": {
+            "type": "integer",
+            "description": "Foreground scan duration from 100 to 30000 ms."
+          }
+        },
+        "platforms": "Android ARM64 and x86-64, API 26 or higher.",
+        "since": "0.2.0"
+      },
+      "connect!": {
+        "summary": "Open a GATT client and discover services automatically.",
+        "returns": "A request ID or #f. Successful bytes contain the service inventory for ble/results.",
+        "example": "(@ :peripheral address 15000)",
+        "parameters": {
+          "key": {
+            "type": "symbol",
+            "description": "Stable service key from the mounted view."
+          },
+          "address": {
+            "type": "string",
+            "description": "Bluetooth device address from the platform."
+          },
+          "timeout-ms": {
+            "type": "integer",
+            "description": "Deadline in milliseconds from 1 through 600000."
+          }
+        },
+        "platforms": "Android ARM64 and x86-64, API 26 or higher.",
+        "since": "0.2.0"
+      },
+      "disconnect!": {
+        "summary": "Stop scanning, fail pending operations and close this GATT connection.",
+        "returns": "A request ID or #f. Successful replies contain no bytes.",
+        "example": "(@ :peripheral)",
+        "parameters": {
+          "key": {
+            "type": "symbol",
+            "description": "Stable service key from the mounted view."
+          }
+        },
+        "platforms": "Android ARM64 and x86-64, API 26 or higher.",
+        "since": "0.2.0"
+      },
+      "read!": {
+        "summary": "Queue one GATT read. The current connection serializes up to eight operations.",
+        "returns": "A request ID or #f. Successful bytes contain the raw value.",
+        "example": "(@ :peripheral battery level 5000)",
+        "parameters": {
+          "key": {
+            "type": "symbol",
+            "description": "Stable service key from the mounted view."
+          },
+          "service-id": {
+            "type": "string",
+            "description": "Canonical service UUID including hyphens."
+          },
+          "characteristic": {
+            "type": "string",
+            "description": "Canonical characteristic UUID within the service."
+          },
+          "timeout-ms": {
+            "type": "integer",
+            "description": "Deadline in milliseconds from 1 through 600000."
+          }
+        },
+        "platforms": "Android ARM64 and x86-64, API 26 or higher.",
+        "since": "0.2.0"
+      },
+      "write!": {
+        "summary": "Write 1–512 bytes. Prefer an acknowledged write. For write-without-response only, limit the payload to 20 bytes.",
+        "returns": "A request ID or #f. Wait for a done reply before assuming local completion.",
+        "example": "(@ :peripheral service-id characteristic #vu8(1) 5000)",
+        "parameters": {
+          "key": {
+            "type": "symbol",
+            "description": "Stable service key from the mounted view."
+          },
+          "service-id": {
+            "type": "string",
+            "description": "Canonical service UUID including hyphens."
+          },
+          "characteristic": {
+            "type": "string",
+            "description": "Canonical characteristic UUID within the service."
+          },
+          "bytes": {
+            "type": "bytevector",
+            "description": "Binary request payload or device list reply as applicable."
+          },
+          "timeout-ms": {
+            "type": "integer",
+            "description": "Deadline in milliseconds from 1 through 600000."
+          }
+        },
+        "platforms": "Android ARM64 and x86-64, API 26 or higher.",
+        "since": "0.2.0"
+      },
+      "subscribe!": {
+        "summary": "Set local notifications and write the client configuration descriptor. Uses indications if notifications are unavailable.",
+        "returns": "A request ID or #f. Decode subsequent value events with ble/notification.",
+        "example": "(@ :peripheral battery level #t 5000)",
+        "parameters": {
+          "key": {
+            "type": "symbol",
+            "description": "Stable service key from the mounted view."
+          },
+          "service-id": {
+            "type": "string",
+            "description": "Canonical service UUID including hyphens."
+          },
+          "characteristic": {
+            "type": "string",
+            "description": "Canonical characteristic UUID within the service."
+          },
+          "enabled?": {
+            "type": "boolean",
+            "description": "Enable or disable updates."
+          },
+          "timeout-ms": {
+            "type": "integer",
+            "description": "Deadline in milliseconds from 1 through 600000."
+          }
+        },
+        "platforms": "Android ARM64 and x86-64, API 26 or higher.",
+        "since": "0.2.0"
+      },
+      "notification": {
+        "summary": "Parse the value text of a native-service event. Notifications are best effort.",
+        "returns": "A vector of service UUID, characteristic UUID and bytevector.",
+        "example": "(@ text)",
+        "parameters": {
+          "text": {
+            "type": "string",
+            "description": "The JSON text from a value notification."
+          }
+        },
+        "platforms": "Android ARM64 and x86-64, API 26 or higher.",
+        "since": "0.2.0"
+      },
+      "results": {
+        "summary": "Parse the completed BLE scan or service inventory as JSON.",
+        "returns": "A vector of scan rows or service rows as documented.",
+        "example": "(@ bytes)",
+        "parameters": {
+          "bytes": {
+            "type": "bytevector",
+            "description": "Binary request payload or device list reply as applicable."
+          }
+        },
+        "platforms": "Android ARM64 and x86-64, API 26 or higher.",
+        "since": "0.2.0"
+      }
     }
   }
 }

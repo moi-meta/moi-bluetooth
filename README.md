@@ -1,6 +1,6 @@
 # moi-bluetooth
 
-Foreground Bluetooth for Android ARM64 and x86-64, API 26 and later. Requires moi 2.8 or later in the 2.x series. Use `moi add moi-bluetooth@0.1.0` for paired Classic devices and secure RFCOMM. No background service, automatic pairing or system settings changes. Other platforms reject the Android-only package at resolution time.
+Foreground Bluetooth for Android ARM64 and x86-64, API 26 and later. Requires moi 2.8 or later in the 2.x series. Use `moi add moi-bluetooth@0.2.0` for paired Classic devices and secure RFCOMM. No background service, automatic pairing or system settings changes. Other platforms reject the Android-only package at resolution time.
 
 ## Mount and check the adapter
 
@@ -47,6 +47,35 @@ Use `moi add moi-bluetooth --features discovery` and import `moi-bluetooth/disco
 
 Wrap the same view with `(discovery/service :search owner)` and use `(discovery/scan! :search)` after its ready notification. The command completes at the end of one discovery pass, up to 128 unique devices, with a 30-second deadline. Parse bytes with `bluetooth/devices`. Stop discovery before connecting. Pause and unmount terminate pending work. Reconnect explicitly after resume.
 
+## Bluetooth Low Energy
+
+Select `moi add moi-bluetooth --features ble` or `--features ble,discovery` and import `moi-bluetooth/ble`. Both scanning features require the same location assertion and runtime grants above. Keep Classic, discovery and BLE service keys distinct. Use `bluetooth/status!` on the BLE key to check support and connect access. Request scan access before starting a scan.
+
+| BLE operation | Behavior |
+| --- | --- |
+| `ble/service key owner` | Mount a foreground BLE central on a view. Select the ble feature. The owner carrying the BLE service. |
+| `ble/scan! key duration-ms` | Scan for nearby peripherals once while disconnected. Up to 128 distinct addresses. A request ID or #f. Decode the successful bytes with ble/results. |
+| `ble/connect! key address timeout-ms` | Open a GATT client and discover services automatically. A request ID or #f. Successful bytes contain the service inventory for ble/results. |
+| `ble/disconnect! key` | Stop scanning, fail pending operations and close this GATT connection. A request ID or #f. Successful replies contain no bytes. |
+| `ble/read! key service-id characteristic timeout-ms` | Queue one GATT read. The current connection serializes up to eight operations. A request ID or #f. Successful bytes contain the raw value. |
+| `ble/write! key service-id characteristic bytes timeout-ms` | Write 1–512 bytes. Prefer an acknowledged write. For write-without-response only, limit the payload to 20 bytes. A request ID or #f. Wait for a done reply before assuming local completion. |
+| `ble/subscribe! key service-id characteristic enabled? timeout-ms` | Set local notifications and write the client configuration descriptor. Uses indications if notifications are unavailable. A request ID or #f. Decode subsequent value events with ble/notification. |
+| `ble/notification text` | Parse the value text of a native-service event. Notifications are best effort. A vector of service UUID, characteristic UUID and bytevector. |
+| `ble/results bytes` | Parse the completed BLE scan or service inventory as JSON. A vector of scan rows or service rows as documented. |
+
+A scan returns rows of address, device name, paired boolean and RSSI. Pass the address to `ble/connect!`. A successful connection returns rows of service UUID and a vector of characteristic rows. Each characteristic row contains its UUID and Android properties bitmask. For example, to read a discovered Battery Level characteristic, use
+
+```scheme
+(ble/read! :peripheral
+  "0000180f-0000-1000-8000-00805f9b34fb"
+  "00002a19-0000-1000-8000-00805f9b34fb"
+  5000)
+```
+
+Only unambiguous service and characteristic UUID pairs are accepted. Handle `(native-service key "value" text)` and `(native-service key "disconnected" status)` as best-effort events. Re-read state after reconnect and explicitly restore subscriptions. Cancelling a queued operation removes just that operation. Cancelling an in-flight operation closes the client to keep late callbacks away from the next connection. The app can reconnect with the same service key.
+
 ## Testing
+
+The [JVM tests](tests/GattCheck.java) cover operation ordering, bounded backpressure, permission loss and late callbacks after reconnect. The [BLE fixture](tests/ble/main.moi) covers notification decoding and unavailable or disconnected devices. For a live check, scan for a known peripheral, confirm its inventory, read a known value, write only a safe test characteristic, enable and disable notifications, and repeat after reconnect. Simulated tests do not verify a physical peripheral.
 
 From the SDK checkout, run `moi test --suite package-probe --source ../moi-bluetooth --target x86_64 --serial emulator-5590` with an emulator serial. The probe checks the actual mounted adapter status without requesting a grant. For a hardware check, use a paired echo peripheral and its advertised UUID, test read and write together, deny permission, disconnect during a pending read and reconnect after Home. Device discovery and radio transmission require real hardware.

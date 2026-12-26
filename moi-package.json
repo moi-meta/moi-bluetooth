@@ -1,6 +1,6 @@
 {
   "name": "moi-bluetooth",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "native": {
     "abi": 2,
     "sdk": {
@@ -58,6 +58,47 @@
         "android": {
           "views": {
             "moi-bluetooth-discovery": "org.moi.bluetooth.Discovery"
+          },
+          "permissions": [
+            {
+              "name": "android.permission.BLUETOOTH_ADMIN",
+              "maxSdkVersion": 30
+            },
+            {
+              "name": "android.permission.ACCESS_FINE_LOCATION",
+              "maxSdkVersion": 30
+            },
+            {
+              "name": "android.permission.BLUETOOTH_SCAN",
+              "usesPermissionFlags": "neverForLocation"
+            }
+          ]
+        }
+      }
+    },
+    "ble": {
+      "description": "Foreground BLE scanning, GATT connections, reads, writes and notifications. Requires androidNeverForLocation.",
+      "libraries": [
+        "moi-bluetooth/ble"
+      ],
+      "native": {
+        "targets": {
+          "android-arm64-v8a": {
+            "sources": [
+              "android/java/org/moi/bluetooth/LowEnergy.java",
+              "android/java/org/moi/bluetooth/GattQueue.java"
+            ]
+          },
+          "android-x86_64": {
+            "sources": [
+              "android/java/org/moi/bluetooth/LowEnergy.java",
+              "android/java/org/moi/bluetooth/GattQueue.java"
+            ]
+          }
+        },
+        "android": {
+          "views": {
+            "moi-bluetooth-ble": "org.moi.bluetooth.LowEnergy"
           },
           "permissions": [
             {
