@@ -57,13 +57,13 @@ Accepted commands return a positive request ID. If the mount or a reply slot is 
 
 ## Optional discovery
 
-Use `moi add moi-bluetooth --features discovery` and import `moi-bluetooth/discovery`. Only enable scanning when your app can truthfully set `"androidNeverForLocation": true` in `moi.json`. This declares the app never derives physical location from scan results. Some devices may be filtered. Ask separately for `android.permission.BLUETOOTH_SCAN` on API 31+ or `android.permission.ACCESS_FINE_LOCATION` on older devices. The base package has no scan or location declarations. See [Android Bluetooth permissions](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions).
+Use `moi add moi-bluetooth --features discovery` and import `moi-bluetooth/discovery`. For Android, only enable scanning when your app can truthfully set `"androidNeverForLocation": true` in `moi.json`. This declares the app never derives physical location from scan results. Some devices may be filtered. Ask separately for `android.permission.BLUETOOTH_SCAN` on API 31+ or `android.permission.ACCESS_FINE_LOCATION` on older devices. The base package has no scan or location declarations. See [Android Bluetooth permissions](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions).
 
 Wrap the same view with `(discovery/service :search owner)` and use `(discovery/scan! :search)` after its ready notification. The command completes at the end of one discovery pass, up to 128 unique devices, with a 30-second deadline. Parse bytes with `bluetooth/devices`. Stop discovery before connecting. Pause and unmount terminate pending work. Reconnect explicitly after resume.
 
 ## Bluetooth Low Energy
 
-Select `moi add moi-bluetooth --features ble` or `--features ble,discovery` and import `moi-bluetooth/ble`. Both scanning features require the same location assertion and runtime grants above. Keep Classic, discovery and BLE service keys distinct. Use `bluetooth/status!` on the BLE key to check support and connect access. Request scan access before starting a scan.
+Select `moi add moi-bluetooth --features ble` or `--features ble,discovery` and import `moi-bluetooth/ble`. On Android, both scanning features require the same location assertion and runtime grants above. Keep Classic, discovery and BLE service keys distinct. Use `bluetooth/status!` on the BLE key to check support and connect access. Request scan access before starting a scan.
 
 | BLE operation | Behavior |
 | --- | --- |
@@ -77,7 +77,7 @@ Select `moi add moi-bluetooth --features ble` or `--features ble,discovery` and 
 | `ble/notification text` | Parse the value text of a native-service event. Notifications are best effort. A vector of service UUID, characteristic UUID and bytevector. |
 | `ble/results bytes` | Parse the completed BLE scan or service inventory as JSON. A vector of scan rows or service rows as documented. |
 
-A scan returns rows of address, device name, paired boolean and RSSI. Pass the address to `ble/connect!`. A successful connection returns rows of service UUID and a vector of characteristic rows. Each characteristic row contains its UUID and Android properties bitmask. For example, to read a discovered Battery Level characteristic, use
+A scan returns rows of device identifier, device name, paired boolean and RSSI. Pass that identifier to `ble/connect!`. A successful connection returns rows of service UUID and a vector of characteristic rows. Each characteristic row contains its UUID and Android properties bitmask. For example, to read a discovered Battery Level characteristic, use
 
 ```scheme
 (ble/read! :peripheral
@@ -89,6 +89,8 @@ A scan returns rows of address, device name, paired boolean and RSSI. Pass the a
 Only unambiguous service and characteristic UUID pairs are accepted. Handle `(native-service key "value" text)` and `(native-service key "disconnected" status)` as best-effort events. Re-read state after reconnect and explicitly restore subscriptions. Cancelling a queued operation removes just that operation. Cancelling an in-flight operation closes the client to keep late callbacks away from the next connection. The app can reconnect with the same service key.
 
 ## Testing
+
+The [wire tests](tests/protocol.ss) check identifier handling and exact command bytes with a recording service. The [BlueZ test](tests/bluez.c) starts a private D-Bus daemon. It checks full-duplex RFCOMM with file descriptor passing, pause, a BLE scan, characteristic discovery, binary reads and writes, notifications and unsubscribe. The transport is simulated. See the [Linux CI job](.github/workflows/test.yml) for commands.
 
 Run `moi test --suite package-probe --source ../moi-bluetooth` from the SDK checkout on each desktop. The [desktop fixture](tests/desktop/main.moi) mounts Classic, discovery and BLE from a release ZIP with `--features ble,discovery`. It checks the three command paths without accessing personal peripherals. [CI](.github/workflows/test.yml) runs both configurations on Linux and macOS.
 

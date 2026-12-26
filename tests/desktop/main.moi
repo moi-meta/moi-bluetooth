@@ -5,9 +5,6 @@
   moi-bluetooth/ble
   moi-bluetooth/discovery)
 
-(def battery "0000180f-0000-1000-8000-00805f9b34fb")
-(def level "00002a19-0000-1000-8000-00805f9b34fb")
-
 (defevent update [count event]
   (on :native-service [key "ready" os]
     => (unless (member os '("windows" "linux" "macos")) (error :probe "unknown host"))

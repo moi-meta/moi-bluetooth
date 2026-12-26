@@ -105,6 +105,12 @@ jobs:
         run: |
           ./moi setup --target linux
           ./moi prepare --host-only
+          export SCHEMEHEAPDIRS="$HOME/.moi/sdk/csv10.4.1/ta6le/boot/ta6le"
+          "$HOME/.moi/sdk/csv10.4.1/ta6le/bin/ta6le/scheme" --libdirs scheme:../package/src --script ../package/tests/protocol.ss
+          cc -Wall -Werror -Iplatforms/shared/include -I../package/native -I"$HOME/.moi/sdk/linux-x64/SDL3-3.4.22/include" \
+            $(pkg-config --cflags gio-2.0) ../package/native/linux/radio.c ../package/tests/bluez.c \
+            $(pkg-config --libs gio-2.0) -o "$RUNNER_TEMP/bluez-check"
+          timeout 20s "$RUNNER_TEMP/bluez-check"
           dbus-run-session -- xvfb-run -a ./moi test --suite package-probe --source ../package
           cp -R ../package/tests/desktop Radio
           ./moi publish ../package --output build/probe

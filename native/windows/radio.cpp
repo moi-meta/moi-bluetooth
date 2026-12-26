@@ -185,7 +185,9 @@ struct Radio {
             return;
         }
         Lane &lane = mode == BT_CLASSIC && !strcmp(name,"read") ? reads : main;
-        if ((&lane == &reads && (lane.current || !lane.queue.empty())) || lane.queue.size() >= 8)
+        const size_t limit = mode == BT_CLASSIC ? 5 : 8;
+        if ((&lane == &reads && (lane.current || !lane.queue.empty())) ||
+            lane.queue.size() + (lane.current != 0) >= limit)
             return bt_error(id, "busy");
         lane.queue.push_back({id,name,n ? std::string((const char *)buf,n) : "",epoch});
         changed.notify_all();
@@ -397,6 +399,7 @@ struct Radio {
             } catch (...) {}
         });
         live->store(true);
+        if (rows.size() > 1048576) throw "too-large";
         if (bt_text(j.id,rows.c_str())) link = std::move(next);
     }
     void gatt(Job const &j) {

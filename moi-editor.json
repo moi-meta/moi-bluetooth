@@ -69,7 +69,7 @@
           },
           "address": {
             "type": "string",
-            "description": "Use the identifier returned by this device list. On macOS BLE uses CoreBluetooth UUIDs."
+            "description": "Paired device address from bluetooth/devices, such as 00:12:34:56:78:9A."
           },
           "uuid": {
             "type": "string",
@@ -141,7 +141,7 @@
     },
     "moi-bluetooth/discovery": {
       "service": {
-        "summary": "Mount a foreground Classic discovery service. Requires the discovery feature and location assertion.",
+        "summary": "Mount a foreground Classic discovery service. Requires the discovery feature. Android also requires the location assertion.",
         "returns": "The owner with the service attached.",
         "example": "(@ :search content)",
         "parameters": {
@@ -191,7 +191,7 @@
       },
       "scan!": {
         "summary": "Scan for nearby peripherals once while disconnected. Up to 128 distinct addresses.",
-        "returns": "A request ID or #f. Decode the successful bytes with ble/results.",
+        "returns": "A request ID or #f. A successful reply holds up to 128 rows of device identifier, name, paired flag and RSSI. macOS reports false for the pairing flag because CoreBluetooth does not expose it.",
         "example": "(@ :peripheral 5000)",
         "parameters": {
           "key": {
@@ -217,7 +217,7 @@
           },
           "address": {
             "type": "string",
-            "description": "Use the identifier returned by this device list. On macOS BLE uses CoreBluetooth UUIDs."
+            "description": "Pass the scan identifier unchanged. CoreBluetooth on macOS returns an opaque UUID. Windows, Linux and Android return an address."
           },
           "timeout-ms": {
             "type": "integer",

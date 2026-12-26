@@ -87,6 +87,13 @@ static GDBusProxy *find_device(Radio *r, const char *address, GString *rows, gbo
         bool paired = flag(device,"Paired");
         g_autoptr(GVariant) signal = g_dbus_proxy_get_cached_property(device,"RSSI");
         if (scanning ? !signal : !paired) continue;
+        if (!scanning) {
+            // BlueZ also exposes LE-only bonds. A Classic peer has a
+            // Class of Device or a public address with Classic UUIDs.
+            g_autoptr(GVariant) type = g_dbus_proxy_get_cached_property(device,"Class");
+            g_autofree char *address_type = property(device,"AddressType");
+            if (!type && !strcmp(address_type,"random")) continue;
+        }
         g_autofree char *name = property(device,"Alias");
         g_string_append(rows,count++ ? ",[" : "[");
         quote(rows,id);
@@ -517,7 +524,8 @@ static void command(void *data, Sint64 id, const char *name, const void *buf, in
         bt_text(id,"");
     } else if (r->paused) {
         if (!strcmp(name,"status")) bt_text(id,"paused"); else bt_error(id,"paused");
-    } else if (read ? r->read != NULL : r->queue.length >= (r->mode == BT_CLASSIC ? 4 : 7)) {
+    } else if (read ? r->read != NULL :
+               r->queue.length + (r->running != NULL) >= (r->mode == BT_CLASSIC ? 5 : 8)) {
         bt_error(id,"busy");
     } else {
         Job *j = g_new0(Job,1);
