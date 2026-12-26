@@ -2,6 +2,12 @@
 
 Foreground Bluetooth for Android ARM64 and x86-64, API 26 and later. Requires moi 2.8 or later in the 2.x series. Use `moi add moi-bluetooth@0.2.0` for paired Classic devices and secure RFCOMM. No background service, automatic pairing or system settings changes. Other platforms reject the Android-only package at resolution time.
 
+The original moi 2.9.0 installer predates this package. If your SDK snapshot lacks this pin, install it from the [live registry](https://moi-meta.github.io/moi-registry/?package=moi-bluetooth).
+
+```sh
+moi add moi-bluetooth@0.2.0 --registry https://moi-meta.github.io/moi-registry/registry-sdk2.json
+```
+
 ## Mount and check the adapter
 
 ```scheme
