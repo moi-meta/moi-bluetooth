@@ -1,10 +1,10 @@
 {
   "name": "moi-bluetooth",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "native": {
     "abi": 2,
     "sdk": {
-      "min": "2.8.0",
+      "min": "2.10.0",
       "before": "3.0.0"
     },
     "targets": {
@@ -20,6 +20,41 @@
           "android/java/org/moi/bluetooth/Host.java",
           "android/java/org/moi/bluetooth/Classic.java",
           "android/java/org/moi/bluetooth/SerialLink.java"
+        ]
+      },
+      "windows-x64": {
+        "services": [
+          "moi-bluetooth"
+        ],
+        "sources": [
+          "windows/radio.cpp"
+        ]
+      },
+      "linux-x64": {
+        "services": [
+          "moi-bluetooth"
+        ]
+      },
+      "macos-arm64": {
+        "services": [
+          "moi-bluetooth"
+        ],
+        "sources": [
+          "macos/radio.m"
+        ],
+        "frameworks": [
+          "IOBluetooth"
+        ]
+      },
+      "macos-x64": {
+        "services": [
+          "moi-bluetooth"
+        ],
+        "sources": [
+          "macos/radio.m"
+        ],
+        "frameworks": [
+          "IOBluetooth"
         ]
       }
     },
@@ -38,7 +73,7 @@
   },
   "features": {
     "discovery": {
-      "description": "Foreground Bluetooth Classic discovery. Adds scanning and legacy location declarations. Requires androidNeverForLocation.",
+      "description": "Foreground Bluetooth Classic discovery. Adds scanning and legacy location declarations. Android requires androidNeverForLocation.",
       "libraries": [
         "moi-bluetooth/discovery"
       ],
@@ -52,6 +87,26 @@
           "android-x86_64": {
             "sources": [
               "android/java/org/moi/bluetooth/Discovery.java"
+            ]
+          },
+          "windows-x64": {
+            "services": [
+              "moi-bluetooth-discovery"
+            ]
+          },
+          "linux-x64": {
+            "services": [
+              "moi-bluetooth-discovery"
+            ]
+          },
+          "macos-arm64": {
+            "services": [
+              "moi-bluetooth-discovery"
+            ]
+          },
+          "macos-x64": {
+            "services": [
+              "moi-bluetooth-discovery"
             ]
           }
         },
@@ -74,10 +129,13 @@
             }
           ]
         }
-      }
+      },
+      "sources": [
+        "bt_discovery.h"
+      ]
     },
     "ble": {
-      "description": "Foreground BLE scanning, GATT connections, reads, writes and notifications. Requires androidNeverForLocation.",
+      "description": "Foreground BLE scanning, GATT connections, reads, writes and notifications. Android requires androidNeverForLocation.",
       "libraries": [
         "moi-bluetooth/ble"
       ],
@@ -93,6 +151,32 @@
             "sources": [
               "android/java/org/moi/bluetooth/LowEnergy.java",
               "android/java/org/moi/bluetooth/GattQueue.java"
+            ]
+          },
+          "windows-x64": {
+            "services": [
+              "moi-bluetooth-ble"
+            ]
+          },
+          "linux-x64": {
+            "services": [
+              "moi-bluetooth-ble"
+            ]
+          },
+          "macos-arm64": {
+            "services": [
+              "moi-bluetooth-ble"
+            ],
+            "frameworks": [
+              "CoreBluetooth"
+            ]
+          },
+          "macos-x64": {
+            "services": [
+              "moi-bluetooth-ble"
+            ],
+            "frameworks": [
+              "CoreBluetooth"
             ]
           }
         },
@@ -115,7 +199,10 @@
             }
           ]
         }
-      }
+      },
+      "sources": [
+        "bt_ble.h"
+      ]
     }
   }
 }

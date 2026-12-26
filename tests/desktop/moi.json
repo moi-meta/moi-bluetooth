@@ -1,0 +1,7 @@
+{
+  "name": "Radio",
+  "id": "org.moi.probe.bluetooth",
+  "executable": "Radio",
+  "version": "0.1.0",
+  "versionCode": 1
+}

@@ -12,6 +12,8 @@
   (expect (ble/notification (format "[\"~a\",\"~a\",[0,128,255]]" battery level))
     => (vector battery level #vu8(0 128 255)))
   (expect (ble/results (string->utf8 "[]")) => (vector))
+  (expect (ble/connect! :missing "2B2275EF-647A-42E8-A9CD-1C90975C29F7" 500) => #f)
+  (expect-raises error? (ble/connect! :missing "2B2275EF-647A-42E8-A9CD-1C90975C29FZ" 500))
   (expect-raises error? (ble/subscribe! :ble battery "bad" #t 2000))
   (expect-raises error? (ble/scan! :ble 99999))
   (expect-raises error? (ble/write! :ble battery level (make-bytevector 513) 1000)))

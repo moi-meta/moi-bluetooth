@@ -1,12 +1,20 @@
 # moi-bluetooth
 
-Foreground Bluetooth for Android ARM64 and x86-64, API 26 and later. Requires moi 2.8 or later in the 2.x series. Use `moi add moi-bluetooth@0.2.0` for paired Classic devices and secure RFCOMM. No background service, automatic pairing or system settings changes. Other platforms reject the Android-only package at resolution time.
-
-The original moi 2.9.0 installer predates this package. If your SDK snapshot lacks this pin, install it from the [live registry](https://moi-meta.github.io/moi-registry/?package=moi-bluetooth).
+Foreground Bluetooth for Windows x64, Linux x64, macOS Apple silicon and Intel (preview), and Android API 26+ on ARM64 and x86-64. Requires moi 2.10.0 or later in the 2.x series. Pair Classic devices in system settings first. The package never changes radio settings. Use the live registry if your SDK snapshot predates this release.
 
 ```sh
-moi add moi-bluetooth@0.2.0 --registry https://moi-meta.github.io/moi-registry/registry-sdk2.json
+moi add moi-bluetooth@0.3.0 --registry https://moi-meta.github.io/moi-registry/registry-sdk2.json
 ```
+
+## Desktop setup
+
+| Target | Backend and access |
+| --- | --- |
+| Windows | WinRT uses the default adapter, authenticated encrypted RFCOMM and GATT. Allow Bluetooth access in Windows settings. |
+| Linux | BlueZ on the system bus, with access to Adapter1, Device1, ProfileManager1 and GATT. Scan or pair before connecting so the device is known to BlueZ. A Classic service UUID may already be registered by another client. |
+| macOS preview | IOBluetooth handles Classic. CoreBluetooth handles BLE. The generated app includes the Bluetooth purpose string. Grant Bluetooth access when prompted. Use the opaque UUID returned by BLE scans on this Mac. CoreBluetooth does not report BLE pairing state, so that field is false. |
+
+Use the same commands and service keys on each platform. Device identifiers are local to the current OS. Android permission requests and the location assertion below apply to Android builds only. Request foreground access before scanning. Check `status!` and handle denial, disabled hardware, unavailable adapters and disconnects. The ready payload is `windows`, `linux`, `macos` or the Android API level. `view/native-views?` tests visual embedding only.
 
 ## Mount and check the adapter
 
@@ -30,13 +38,13 @@ moi add moi-bluetooth@0.2.0 --registry https://moi-meta.github.io/moi-registry/r
 (view/run "Checking Bluetooth" update screen)
 ```
 
-Mount once under a stable key. The ready notification gives the Android API level as text. It means the provider is mounted. Check the adapter with `status!` on the same key. On API 31+ ask for `android.permission.BLUETOOTH_CONNECT` with `android/request-permission` in response to a user gesture. Wait for the grant. Read `paired!`, select an address and pass it with the peer's service UUID to `connect!`. No UUID is assumed.
+Mount once under a stable key. The ready notification gives the desktop OS name or Android API level as text. It means the provider is mounted. Check the adapter with `status!` on the same key. On API 31+ ask for `android.permission.BLUETOOTH_CONNECT` with `android/request-permission` in response to a user gesture. Wait for the grant. Read `paired!`, select an address and pass it with the peer's service UUID to `connect!`. No UUID is assumed.
 
 ## Classic operations
 
 | Operation | Usage |
 | --- | --- |
-| `service key owner` | Mount a secure Bluetooth Classic service on a view. Wait for the ready event carrying the Android API level. The owner with a mounted service. |
+| `service key owner` | Mount a secure Bluetooth Classic service on a view. Wait for the ready event carrying the desktop OS name or Android API level. The owner with a mounted service. |
 | `status! key` | Read adapter availability and current grants without asking for permission. A request ID or #f. A successful reply contains UTF-8 ready, unsupported, disabled, paused, connect-denied or scan-denied. |
 | `paired! key` | List paired Classic devices. Request BLUETOOTH_CONNECT first on Android 12 and later. A request ID or #f. Pass successful bytes to devices. |
 | `devices bytes` | Parse a successful paired or discovery reply. A vector of vectors holding address, name and a paired boolean. |
@@ -81,6 +89,8 @@ A scan returns rows of address, device name, paired boolean and RSSI. Pass the a
 Only unambiguous service and characteristic UUID pairs are accepted. Handle `(native-service key "value" text)` and `(native-service key "disconnected" status)` as best-effort events. Re-read state after reconnect and explicitly restore subscriptions. Cancelling a queued operation removes just that operation. Cancelling an in-flight operation closes the client to keep late callbacks away from the next connection. The app can reconnect with the same service key.
 
 ## Testing
+
+Run `moi test --suite package-probe --source ../moi-bluetooth` from the SDK checkout on each desktop. The [desktop fixture](tests/desktop/main.moi) mounts Classic, discovery and BLE from a release ZIP with `--features ble,discovery`. It checks the three command paths without accessing personal peripherals. [CI](.github/workflows/test.yml) runs both configurations on Linux and macOS.
 
 The [JVM tests](tests/GattCheck.java) cover operation ordering, bounded backpressure, permission loss and late callbacks after reconnect. The [BLE fixture](tests/ble/main.moi) covers notification decoding and unavailable or disconnected devices. For a live check, scan for a known peripheral, confirm its inventory, read a known value, write only a safe test characteristic, enable and disable notifications, and repeat after reconnect. Simulated tests do not verify a physical peripheral.
 

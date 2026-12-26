@@ -6,14 +6,14 @@ jobs:
   sessions:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           path: package
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: moi-meta/moi
-          ref: c937c80c099ee722cb57729262f2ea2fe6102119
+          ref: 4ed47f4147eea4847a24ef44a07815ac0d6646b2 # moi 2.10.0
           path: sdk
           persist-credentials: false
       - name: Compile providers and exercise an interruptible peer
@@ -24,3 +24,93 @@ jobs:
           javac -cp "$jar" -d out "$sdk/MoiView.java" "$sdk/MoiService.java" native/android/java/org/moi/bluetooth/*.java tests/*.java
           java -cp out:"$jar" org.moi.bluetooth.SerialCheck
           java -cp out:"$jar" org.moi.bluetooth.GattCheck
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            machine: tarm64osx
+          - os: macos-15-intel
+            machine: ta6osx
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: 4
+      MACHINE: ${{ matrix.machine }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: package
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: moi-meta/moi
+          ref: 4ed47f4147eea4847a24ef44a07815ac0d6646b2 # moi 2.10.0
+          path: sdk
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.moi/sdk
+          key: probe-v1-${{ matrix.os }}-${{ hashFiles('sdk/tools/packages.json', 'sdk/tools/cli/host.c') }}
+      - name: Prepare desktop tools
+        working-directory: sdk
+        run: |
+          command -v ninja || brew install ninja
+          ./moi setup --target macos
+          ./moi prepare --host-only
+          for dev in "$(xcode-select -p)" /Applications/Xcode_*.app/Contents/Developer; do
+            if DEVELOPER_DIR="$dev" xcrun -sdk macosx metal --version; then
+              echo "DEVELOPER_DIR=$dev" >> "$GITHUB_ENV"
+              break
+            fi
+          done
+      - name: Build a release from the package ZIP and run it
+        working-directory: sdk
+        run: |
+          ./moi test --suite package-probe --source ../package
+          cp -R ../package/tests/desktop Radio
+          ./moi publish ../package --output build/probe
+          ./moi add build/probe/moi-bluetooth-0.3.0.zip --project Radio --features ble,discovery --target macos
+          ./moi build Radio --target macos --release
+          ditto -x -k build/release/org.moi.probe.bluetooth/Radio-*.zip bundle
+          plutil -extract NSBluetoothAlwaysUsageDescription raw bundle/Radio.app/Contents/Info.plist
+          MOI_RENDERER=software bundle/Radio.app/Contents/MacOS/Radio --smoke 2>&1 | tee smoke.log
+          grep -F 'PASS Bluetooth desktop' smoke.log
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: package
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: moi-meta/moi
+          ref: 4ed47f4147eea4847a24ef44a07815ac0d6646b2 # moi 2.10.0
+          path: sdk
+          persist-credentials: false
+      - name: Install desktop dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config curl unzip \
+            zlib1g-dev liblz4-dev libpango1.0-dev libatk-bridge2.0-dev libmediainfo-dev libgdk-pixbuf-2.0-dev libsoup-3.0-dev glib-networking libx11-dev libxext-dev libxrandr-dev \
+            libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libwayland-dev libxkbcommon-dev \
+            libdecor-0-dev libdrm-dev libgbm-dev libegl-dev libgl-dev libasound2-dev libpulse-dev glslc \
+            fonts-dejavu-core fonts-noto-color-emoji libgl1-mesa-dri mesa-vulkan-drivers weston xvfb xauth xdotool at-spi2-core libatspi2.0-dev dbus-x11
+      - name: Run a release probe on X11
+        working-directory: sdk
+        run: |
+          ./moi setup --target linux
+          ./moi prepare --host-only
+          dbus-run-session -- xvfb-run -a ./moi test --suite package-probe --source ../package
+          cp -R ../package/tests/desktop Radio
+          ./moi publish ../package --output build/probe
+          ./moi add build/probe/moi-bluetooth-0.3.0.zip --project Radio --features ble,discovery --target linux
+          ./moi build Radio --target linux --release
+          tar -xzf build/release/org.moi.probe.bluetooth/Radio-*.tar.gz -C build/probe
+          cd build/probe
+          MOI_RENDERER=software dbus-run-session -- xvfb-run -a ./Radio --smoke 2>&1 | tee smoke.log
+          grep -F 'PASS Bluetooth desktop' smoke.log

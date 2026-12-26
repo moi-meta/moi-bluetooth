@@ -1,0 +1,28 @@
+(import
+  moi
+  moi/view
+  moi-bluetooth:bluetooth
+  moi-bluetooth/ble
+  moi-bluetooth/discovery)
+
+(def battery "0000180f-0000-1000-8000-00805f9b34fb")
+(def level "00002a19-0000-1000-8000-00805f9b34fb")
+
+(defevent update [count event]
+  (on :native-service [key "ready" os]
+    => (unless (member os '("windows" "linux" "macos")) (error :probe "unknown host"))
+       (unless (view/service-command! key "disconnect" #vu8() 5000) (error :probe "missing service"))
+       count)
+  (on :service-reply [key id :done bytes]
+    => (unless (zero? (bytevector-length bytes)) (error :probe "unexpected disconnect result"))
+       (when (= count 2) (moi/log-line "PASS Bluetooth desktop"))
+       (+ count 1))
+  (on :service-reply [key id status bytes]
+    => (error :probe "unexpected terminal state" status key))
+  (else => count))
+
+(defview screen [count]
+  (discovery/service :inquiry
+    (ble/service :ble (bluetooth/service :radio (view/label :title "Bluetooth")))))
+
+(view/run 0 update screen)
