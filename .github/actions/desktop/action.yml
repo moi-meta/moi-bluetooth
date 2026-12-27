@@ -1,0 +1,36 @@
+name: bluetooth desktop checks
+description: Exercise package-specific bluetooth behavior in the shared desktop workflow.
+runs:
+  using: composite
+  steps:
+    - name: Verify feature selection and radio permissions
+      if: runner.os == 'macOS'
+      shell: bash
+      working-directory: sdk
+      run: |
+        cp -R ../package/tests/desktop Radio
+        ./moi publish ../package --output build/probe
+        ./moi add build/probe/moi-bluetooth-*.zip --project Radio --features ble,discovery --target macos
+        ./moi build Radio --target macos --release
+        ditto -x -k build/release/org.moi.probe.bluetooth/Radio-*.zip bundle
+        plutil -extract NSBluetoothAlwaysUsageDescription raw bundle/Radio.app/Contents/Info.plist
+        MOI_RENDERER=software bundle/Radio.app/Contents/MacOS/Radio --smoke 2>&1 | tee smoke.log
+        grep -F 'PASS Bluetooth desktop' smoke.log
+    - name: Exercise BlueZ and feature selection
+      if: runner.os == 'Linux'
+      shell: bash
+      working-directory: sdk
+      run: |
+        cc -Wall -Werror -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
+          -Iplatforms/shared/include -I../package/native -I"$HOME/.moi/sdk/linux-x64/SDL3-3.4.22/include" \
+          $(pkg-config --cflags gio-2.0) ../package/native/linux/radio.c ../package/tests/bluez.c \
+          $(pkg-config --libs gio-2.0) -o "$RUNNER_TEMP/bluez-check"
+        timeout 20s "$RUNNER_TEMP/bluez-check"
+        cp -R ../package/tests/desktop Radio
+        ./moi publish ../package --output build/probe
+        ./moi add build/probe/moi-bluetooth-*.zip --project Radio --features ble,discovery --target linux
+        ./moi build Radio --target linux --release
+        tar -xzf build/release/org.moi.probe.bluetooth/Radio-*.tar.gz -C build/probe
+        cd build/probe
+        MOI_RENDERER=software dbus-run-session -- xvfb-run -a ./Radio --smoke 2>&1 | tee smoke.log
+        grep -F 'PASS Bluetooth desktop' smoke.log
