@@ -9,10 +9,18 @@
   (on :native-service [key "ready" os]
     => (unless (member os '("windows" "linux" "macos")) (error :probe "unknown host"))
        (unless (view/service-command! key "disconnect" #vu8() 5000) (error :probe "missing service"))
+       (unless (bluetooth/capabilities! key) (error :probe "missing capabilities"))
        count)
   (on :service-reply [key id :done bytes]
-    => (unless (zero? (bytevector-length bytes)) (error :probe "unexpected disconnect result"))
-       (when (= count 2) (moi/log-line "PASS Bluetooth desktop"))
+    => (unless (zero? (bytevector-length bytes))
+         (let [modes (bluetooth/capabilities bytes)]
+           (unless (case key
+                     [(inquiry) (equal? modes '(discovery))]
+                     [(ble) (equal? modes '(gatt))]
+                     [else (and (memq :paired-rfcomm modes)
+                                (or (memq :pair modes) (memq :settings modes)))])
+             (error :probe "unexpected capabilities" key modes))))
+       (when (= count 5) (moi/log-line "PASS Bluetooth desktop"))
        (+ count 1))
   (on :service-reply [key id status bytes]
     => (error :probe "unexpected terminal state" status key))

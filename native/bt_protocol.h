@@ -13,6 +13,15 @@
 #endif
 
 typedef enum { BT_CLASSIC, BT_DISCOVERY, BT_BLE } BtMode;
+// Report provider support separately from transient radio and access state.
+enum { BT_PAIRED_RFCOMM = 1, BT_DISCOVERY_CAP = 2, BT_GATT_CAP = 4,
+       BT_SETTINGS = 8, BT_PAIR = 16 };
+static void bt_capabilities(Sint64 token, BtMode mode, bool pairing, bool settings) {
+    unsigned char flags = mode == BT_DISCOVERY ? BT_DISCOVERY_CAP :
+        mode == BT_BLE ? BT_GATT_CAP :
+        BT_PAIRED_RFCOMM | (pairing ? BT_PAIR : 0) | (settings ? BT_SETTINGS : 0);
+    moi_service_reply(token, true, &flags, 1);
+}
 static void bt_error(Sint64 token, const char *reason) {
     moi_service_reply(token, false, reason, (int)strlen(reason));
 }
@@ -41,7 +50,7 @@ static int bt_number(const void *p, int n) {
 // Validate even when an app bypasses the Scheme helpers with a raw command.
 static bool bt_valid(BtMode mode, const char *name, const void *buf, int n) {
     const unsigned char *p = (const unsigned char *)buf;
-    if (!strcmp(name, "status") || !strcmp(name, "disconnect")) return n == 0;
+    if (!strcmp(name, "capabilities") || !strcmp(name, "status") || !strcmp(name, "disconnect")) return n == 0;
 #ifdef BT_INQUIRY_SECONDS
     if (mode == BT_DISCOVERY) return !strcmp(name, "scan") && n == 0;
 #endif
@@ -62,7 +71,8 @@ static bool bt_valid(BtMode mode, const char *name, const void *buf, int n) {
     }
 #endif
     if (mode != BT_CLASSIC) return false;
-    if (!strcmp(name, "paired")) return n == 0;
+    if (!strcmp(name, "paired") || !strcmp(name, "settings")) return n == 0;
+    if (!strcmp(name, "pair")) return n == 17 && bt_hex(p, 17);
     if (!strcmp(name, "connect")) return n == 54 && bt_hex(p, 17) && p[17] == '\n' && bt_hex(p+18, 36);
     if (!strcmp(name, "read")) return bt_number(p, n) > 0 && bt_number(p, n) <= 65536;
     return !strcmp(name, "write") && n > 0 && n <= 65536;

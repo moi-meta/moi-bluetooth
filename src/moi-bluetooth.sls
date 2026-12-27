@@ -1,9 +1,32 @@
 (library (moi-bluetooth)
-  (export service status! paired! devices connect!
-          read! write! disconnect!)
+  (export service status! capabilities! capabilities open-settings!
+          pair! paired! devices connect! read!
+          write! disconnect!)
   (import (chezscheme) (prefix (moi view) view/) (prefix (moi json) json/))
   (define (service key owner) (view/native-service key "moi-bluetooth" "" owner))
   (define (status! key) (view/service-command! key "status" #vu8() 5000))
+  (define (capabilities! key) (view/service-command! key "capabilities" #vu8() 5000))
+  ;; The same one-byte mask is used by the desktop and Android providers.
+  (define (capabilities bytes)
+    (unless (and (bytevector? bytes) (= 1 (bytevector-length bytes))
+                 (< (bytevector-u8-ref bytes 0) 32))
+      (error 'capabilities "expected a capability reply"))
+    (let ([mask (bytevector-u8-ref bytes 0)])
+      (let loop ([bits mask] [names '(paired-rfcomm discovery gatt settings pair)])
+        (cond [(zero? bits) '()]
+              [(odd? bits) (cons (car names) (loop (fxsrl bits 1) (cdr names)))]
+              [else (loop (fxsrl bits 1) (cdr names))]))))
+  (define (open-settings! key) (view/service-command! key "settings" #vu8() 5000))
+  (define (pair! key address timeout-ms)
+    (unless (and (string? address) (= (string-length address) 17)
+                 (let loop ([i 0])
+                   (or (= i 17)
+                       (let ([ch (string-ref address i)])
+                         (and (if (= (modulo i 3) 2) (char=? ch #\:)
+                                  (or (char<=? #\0 ch #\9) (char<=? #\A ch #\F) (char<=? #\a ch #\f)))
+                              (loop (+ i 1)))))))
+      (error 'pair! "expected a Classic address such as 00:12:34:56:78:9A"))
+    (view/service-command! key "pair" (string->utf8 (string-upcase address)) timeout-ms))
   (define (paired! key) (view/service-command! key "paired" #vu8() 5000))
   (define (devices bytes)
     (let ([v (json/parse (utf8->string bytes))])

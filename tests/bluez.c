@@ -20,6 +20,8 @@ static GAsyncQueue *replies;
 static int peer = -1;
 static char *profile;
 static int writes, subscriptions;
+static gint pair_calls, pair_cancelled;
+#define NEW_ADDR "00:12:34:56:78:AA"
 bool moi_service_reply(Sint64 id, bool ok, const void *b, int n) {
     Reply *r = g_new0(Reply,1);
     g_assert_cmpint(n,<,sizeof r->data);
@@ -50,10 +52,27 @@ static GDBusMessage *respond(GDBusConnection *bus,GDBusMessage *m,gboolean incom
             "'" DEV "':{'org.bluez.Device1':{'Adapter':<objectpath '" AD "'>,'Paired':<true>,"
             "'Connected':<true>,'ServicesResolved':<true>,'RSSI':<int16 -62>,"
             "'Address':<'" ADDR "'>,'Alias':<'Echo'>}},"
+            "'" AD "/dev_00_12_34_56_78_AA':{'org.bluez.Device1':{'Adapter':<objectpath '" AD "'>,'Paired':<false>,"
+            "'Address':<'" NEW_ADDR "'>}},"
             "'" SVC "':{'org.bluez.GattService1':{'Device':<objectpath '" DEV "'>,'UUID':<'" SID "'>}},"
             "'" CH "':{'org.bluez.GattCharacteristic1':{'Service':<objectpath '" SVC "'>,'UUID':<'" CID "'>,"
             "'Flags':<['read','write','notify']>}}},)");
         g_dbus_message_set_body(reply,tree);
+    } else if (!strcmp(method,"Pair")) {
+        int attempt = g_atomic_int_add(&pair_calls,1);
+        g_assert_cmpstr(g_dbus_message_get_path(m),==,AD "/dev_00_12_34_56_78_AA");
+        if (attempt < 2) {
+            g_object_unref(reply);
+            reply = g_dbus_message_new_method_error_literal(m,
+                attempt == 0 ? "org.bluez.Error.AuthenticationRejected" : "org.bluez.Error.NotAuthorized",
+                "Simulated refusal");
+        } else if (attempt == 2) {
+            g_object_unref(reply);
+            g_object_unref(m);
+            return NULL;
+        }
+    } else if (!strcmp(method,"CancelPairing")) {
+        g_atomic_int_inc(&pair_cancelled);
     } else if (!strcmp(method,"RegisterProfile")) {
         g_variant_get_child(g_dbus_message_get_body(m),0,"o",&profile);
     } else if (!strcmp(method,"ConnectProfile")) {
@@ -95,6 +114,8 @@ static void expect(Sint64 id, bool ok, const char *bytes, int n) {
 }
 int main(void) {
     // Start our own bus even if the caller has a desktop session.
+    g_unsetenv("WAYLAND_DISPLAY");
+    g_unsetenv("DISPLAY");
     GTestDBus *test = g_test_dbus_new(G_TEST_DBUS_NONE);
     g_test_dbus_up(test);
     g_setenv("DBUS_SYSTEM_BUS_ADDRESS",g_test_dbus_get_bus_address(test),TRUE);
@@ -108,6 +129,28 @@ int main(void) {
     replies = g_async_queue_new();
     const MoiDesktopService *api = &moi_service_moi_bluetooth;
     void *s = api->open(1);
+    api->command(s,20,"capabilities",NULL,0,5000);
+    expect(20,true,"\021",1);
+    api->command(s,21,"pair",ADDR,17,5000);
+    expect(21,true,"",0);
+    g_assert_cmpint(g_atomic_int_get(&pair_calls),==,0);
+    api->command(s,22,"pair",NEW_ADDR,17,5000);
+    expect(22,false,"rejected",-1);
+    api->command(s,23,"pair",NEW_ADDR,17,5000);
+    expect(23,false,"permission-denied",-1);
+    api->command(s,24,"pair",NEW_ADDR,17,5000);
+    while (g_atomic_int_get(&pair_calls) < 3) g_usleep(1000);
+    api->command(s,25,"pair",NEW_ADDR,17,5000);
+    expect(25,false,"busy",-1);
+    api->cancel(s,24);
+    expect(24,false,"disconnected",-1);
+    api->command(s,26,"status",NULL,0,5000);
+    expect(26,true,"ready",-1);
+    g_assert_cmpint(g_atomic_int_get(&pair_cancelled),==,1);
+    api->command(s,27,"pair",NEW_ADDR,17,5000);
+    expect(27,true,"",0);
+    api->command(s,28,"settings",NULL,0,5000);
+    expect(28,false,"unsupported",-1);
     api->command(s,1,"paired",NULL,0,5000);
     expect(1,true,"[[\"" ADDR "\",\"Echo\",true]]",-1);
     api->command(s,2,"connect",ADDR "\n" SID,54,5000);

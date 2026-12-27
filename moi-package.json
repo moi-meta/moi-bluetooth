@@ -1,6 +1,6 @@
 {
   "name": "moi-bluetooth",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "native": {
     "abi": 2,
     "sdk": {
@@ -12,6 +12,7 @@
         "sources": [
           "android/java/org/moi/bluetooth/Host.java",
           "android/java/org/moi/bluetooth/Classic.java",
+          "android/java/org/moi/bluetooth/Bond.java",
           "android/java/org/moi/bluetooth/SerialLink.java"
         ]
       },
@@ -19,6 +20,7 @@
         "sources": [
           "android/java/org/moi/bluetooth/Host.java",
           "android/java/org/moi/bluetooth/Classic.java",
+          "android/java/org/moi/bluetooth/Bond.java",
           "android/java/org/moi/bluetooth/SerialLink.java"
         ]
       },

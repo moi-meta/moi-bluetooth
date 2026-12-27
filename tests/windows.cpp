@@ -50,6 +50,19 @@ int main() {
             radio.writer = DataWriter(socket.OutputStream());
             radio.socket = socket;
         }
+        using Status = DevicePairingResultStatus;
+        assert(!pairError(Status::Paired) && !pairError(Status::AlreadyPaired));
+        assert(!strcmp(pairError(Status::ConnectionRejected),"rejected"));
+        assert(!strcmp(pairError(Status::PairingCanceled),"cancelled"));
+        assert(!strcmp(pairError(Status::AccessDenied),"permission-denied"));
+        assert(!strcmp(pairError(Status::AuthenticationTimeout),"timeout"));
+        assert(!strcmp(pairError(Status::ProtectionLevelCouldNotBeMet),"pair-failed"));
+        radio.submit(10,"capabilities",nullptr,0);
+        expect(10,std::string("ok:") + char(25));
+        radio.submit(11,"settings","bad",3);
+        expect(11,"error:invalid");
+        radio.submit(12,"pair","00:12:34:56:78:9A",17);
+        expect(12,"error:busy");
         radio.submit(1,"read","3",1);
         radio.submit(2,"read","1",1);
         expect(2,"error:busy");
@@ -75,6 +88,10 @@ int main() {
         active(&radio,false);
         radio.submit(7,"status",nullptr,0);
         expect(7,"ok:paused");
+        radio.submit(8,"settings",nullptr,0);
+        expect(8,"error:paused");
+        radio.submit(9,"pair","00:12:34:56:78:9A",17);
+        expect(9,"error:paused");
         active(&radio,true);
         radio.shutdown();
         peer.Close();

@@ -40,7 +40,9 @@ abstract class Host implements MoiService {
     boolean scanning(String name) { return false; }
     boolean available() { return adapter != null; }
 
-    private boolean denied(String name) {
+    abstract int capabilities();
+    boolean openSettings(Request reply) { return false; }
+    final boolean denied(String name) {
         return activity.checkSelfPermission("android.permission." + name) != PackageManager.PERMISSION_GRANTED;
     }
     final String state(boolean scan) {
@@ -53,6 +55,17 @@ abstract class Host implements MoiService {
     }
     public final void command(String name, byte[] data, Request reply) {
         try {
+            if ("capabilities".equals(name)) {
+                if (data.length != 0) reply.fail("invalid");
+                else reply.succeed(new byte[]{(byte)capabilities()});
+                return;
+            }
+            if ("settings".equals(name)) {
+                if (data.length != 0) reply.fail("invalid");
+                else if (paused) reply.fail("paused");
+                else if (!openSettings(reply)) reply.fail("unsupported");
+                return;
+            }
             String status = state(scanning(name));
             if ("status".equals(name)) reply.succeed(bytes(status));
             else if (!"ready".equals(status) && !"disconnect".equals(name)) reply.fail(status);

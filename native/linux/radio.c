@@ -112,14 +112,17 @@ static GDBusProxy *find_device(Radio *r, const char *address, GString *rows, gbo
 static void answered(GObject *source, GAsyncResult *result, gpointer result_ptr) {
     *(GAsyncResult **)result_ptr = g_object_ref(result);
 }
-static GVariant *call(Radio *r, Job *j, const char *path, const char *type, const char *method, GVariant *args) {
+static GVariant *call_checked(Radio *r, Job *j, const char *path, const char *type, const char *method, GVariant *args, GError **error) {
     GAsyncResult *res = NULL;
     g_dbus_connection_call(r->bus,BLUEZ,path,type,method,args,NULL,G_DBUS_CALL_FLAGS_NONE,
         j ? j->timeout : 1000,j ? j->cancel : NULL,answered,&res);
     while (!res) g_main_context_iteration(r->context,TRUE);
-    GVariant *reply = g_dbus_connection_call_finish(r->bus,res,NULL);
+    GVariant *reply = g_dbus_connection_call_finish(r->bus,res,error);
     g_object_unref(res);
     return reply;
+}
+static GVariant *call(Radio *r, Job *j, const char *path, const char *type, const char *method, GVariant *args) {
+    return call_checked(r,j,path,type,method,args,NULL);
 }
 static bool invoke(Radio *r, Job *j, const char *path, const char *type, const char *method, GVariant *args) {
     g_autoptr(GVariant) result = call(r,j,path,type,method,args);
@@ -330,11 +333,60 @@ static const char *state(Radio *r, Job *j) {
     g_list_free_full(all,g_object_unref);
     return !r->adapter ? "unsupported" : flag(r->adapter,"Powered") ? "ready" : "disabled";
 }
+// Resolve a fixed desktop utility without evaluating a shell command.
+static char *settings_program(const char **arg) {
+    *arg = NULL;
+    if (!g_getenv("DISPLAY") && !g_getenv("WAYLAND_DISPLAY")) return NULL;
+    char *program = g_find_program_in_path("blueman-manager");
+    if (program) return program;
+    program = g_find_program_in_path("gnome-control-center");
+    if (program) { *arg = "bluetooth"; return program; }
+    program = g_find_program_in_path("systemsettings");
+    if (program) *arg = "kcm_bluetooth";
+    return program;
+}
+
+static void pair_device(Radio *r, Job *j) {
+    if (r->connected) return bt_error(j->id,"busy");
+    g_autoptr(GDBusProxy) device = find_device(r,(char *)j->data,NULL,FALSE);
+    if (!device) return bt_error(j->id,"unavailable");
+    if (flag(device,"Paired")) { bt_text(j->id,""); return; }
+    if (cancelled(j)) return;
+    g_autoptr(GError) error = NULL;
+    g_autoptr(GVariant) result = call_checked(r,j,OBJECT(device),DEVICE,"Pair",NULL,&error);
+    if (cancelled(j) || g_error_matches(error,G_IO_ERROR,G_IO_ERROR_TIMED_OUT)) {
+        // BlueZ uses its default agent. Only interrupt a request we started.
+        if (!result) invoke(r,NULL,OBJECT(device),DEVICE,"CancelPairing",NULL);
+        if (!cancelled(j)) bt_error(j->id,"timeout");
+        return;
+    }
+    g_autofree char *code = error ? g_dbus_error_get_remote_error(error) : NULL;
+    if (result || !g_strcmp0(code,"org.bluez.Error.AlreadyExists")) bt_text(j->id,"");
+    else if (!g_strcmp0(code,"org.bluez.Error.AuthenticationRejected")) bt_error(j->id,"rejected");
+    else if (!g_strcmp0(code,"org.bluez.Error.AuthenticationCanceled")) bt_error(j->id,"cancelled");
+    else if (!g_strcmp0(code,"org.bluez.Error.AuthenticationTimeout")) bt_error(j->id,"timeout");
+    else if (!g_strcmp0(code,"org.bluez.Error.InProgress")) bt_error(j->id,"busy");
+    else if (!g_strcmp0(code,"org.bluez.Error.NotAuthorized") ||
+             !g_strcmp0(code,"org.freedesktop.DBus.Error.AccessDenied")) bt_error(j->id,"permission-denied");
+    else bt_error(j->id,"pair-failed");
+}
+
 static void execute(Radio *r, Job *j) {
+    if (!strcmp(j->name,"settings") || !strcmp(j->name,"capabilities")) {
+        const char *arg;
+        g_autofree char *program = settings_program(&arg);
+        if (!strcmp(j->name,"capabilities")) return bt_capabilities(j->id,r->mode,true,program != NULL);
+        if (!program) return bt_error(j->id,"unsupported");
+        char *argv[] = {program,(char *)arg,NULL};
+        if (!cancelled(j) && g_spawn_async(NULL,argv,NULL,0,NULL,NULL,NULL,NULL)) bt_text(j->id,"");
+        else bt_error(j->id,"unavailable");
+        return;
+    }
     if (!strcmp(j->name,"disconnect")) { detach(r); bt_text(j->id,""); return; }
     const char *status = state(r,j);
     if (!strcmp(j->name,"status")) { bt_text(j->id,status); return; }
     if (strcmp(status,"ready")) return bt_error(j->id,status);
+    if (!strcmp(j->name,"pair")) return pair_device(r,j);
     if (!strcmp(j->name,"scan") || !strcmp(j->name,"paired")) {
         bool scan = !strcmp(j->name,"scan");
 #if defined(BT_GATT_HEADER) || defined(BT_INQUIRY_SECONDS)
@@ -527,6 +579,10 @@ static void command(void *data, Sint64 id, const char *name, const void *buf, in
         bt_text(id,"");
     } else if (r->paused) {
         if (!strcmp(name,"status")) bt_text(id,"paused"); else bt_error(id,"paused");
+    } else if (!strcmp(name,"pair") &&
+               ((r->running && !strcmp(r->running->name,"pair") && !cancelled(r->running)) ||
+                !g_queue_is_empty(&r->queue))) {
+        bt_error(id,"busy");
     } else if (read ? r->read != NULL :
                r->queue.length + (r->running != NULL) >= (r->mode == BT_CLASSIC ? 5 : 8)) {
         bt_error(id,"busy");

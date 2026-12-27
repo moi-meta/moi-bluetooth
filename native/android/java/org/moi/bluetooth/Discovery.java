@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import org.json.JSONArray;
 
 public final class Discovery extends Host {
+    int capabilities() { return 2; }
     private Request pending;
     private BroadcastReceiver receiver;
     private final LinkedHashMap<String,JSONArray> devices = new LinkedHashMap<>();

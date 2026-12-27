@@ -1,0 +1,66 @@
+;; Android manual probe. Set this in a private copy to a consenting test peer.
+(import
+  moi
+  moi/android
+  moi/view
+  moi-bluetooth:bluetooth)
+
+(def peer "")
+(defstruct Probe {.message "Checking access" .pending #f .action :idle})
+
+(defn show [text]
+  (moi/log-line (string-append "PAIR TEST " text))
+  (Probe-new {.message text}))
+
+(defn waiting [action token]
+  (if token
+      (Probe-new {.message (format "Waiting for ~a" action) .pending token .action action})
+      (show "No service")))
+
+(defn permission [send!]
+  (android/request-permission "android.permission.BLUETOOTH_CONNECT"
+    (fn [answer] (send! (list :permission answer)))))
+
+(defevent update [model event]
+  (on :native-service [:radio "ready" sdk]
+    => (waiting :status (bluetooth/status! :radio)))
+  (on :grant [] => (moi/with-effects model permission))
+  (on :permission [answer] => (show (symbol->string answer)))
+  (on :pair []
+    => (if (string=? peer "") (show "Configure a peer first")
+           (waiting :pair (bluetooth/pair! :radio peer 90000))))
+  (on :settings [] => (waiting :settings (bluetooth/open-settings! :radio)))
+  (on :check [] => (waiting :check (bluetooth/paired! :radio)))
+  (on :cancel []
+    => (when model.pending (view/cancel-service-command! model.pending))
+       model)
+  (on :service-reply [:radio id status bytes]
+    when (equal? id model.pending)
+    => (show
+        (if (eq? status :done)
+            (case model.action
+              [(status) (utf8->string bytes)]
+              [(check)
+               (if (exists (fn [row] (string-ci=? peer (vector-ref row 0)))
+                     (vector->list (bluetooth/devices bytes)))
+                   "Bond confirmed" "Not paired")]
+              [(settings) "Settings launched"]
+              [else "Pair succeeded"])
+            (format "~a ~a" status (utf8->string bytes)))))
+  (else => model))
+
+(defview screen [model]
+  (bluetooth/service :radio
+    (view/inset :page :lg
+      (view/column :controls :md :center
+        (view/label :title "Bluetooth pairing test")
+        (view/label :status model.message)
+        (view/disabled (and model.pending #t)
+          (view/column :actions :md :center
+            (view/button :allow "Allow nearby devices" '(grant))
+            (view/button :pair "Pair with test peer" '(pair))
+            (view/button :check "Check bond" '(check))
+            (view/button :settings "Bluetooth settings" '(settings))))
+        (view/button :cancel "Cancel wait" '(cancel))))))
+
+(view/run (Probe-new {}) update screen)

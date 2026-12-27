@@ -13,6 +13,7 @@ import org.json.JSONArray;
 
 @SuppressWarnings("deprecation") // API 26–32 read and write overloads.
 public final class LowEnergy extends Host {
+    int capabilities() { return 4; }
     private static final UUID CCC = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
     private final Handler ui = new Handler(Looper.getMainLooper());
     private Scan scan;

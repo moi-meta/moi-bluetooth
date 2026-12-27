@@ -1,5 +1,7 @@
 #define NOMINMAX
 #include <windows.h>
+#include <shellapi.h>
+#pragma comment(lib, "shell32.lib")
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Devices.Bluetooth.h>
 #include <winrt/Windows.Devices.Enumeration.h>
@@ -86,6 +88,22 @@ struct Lane {
     IAsyncInfo operation{nullptr};
     std::thread thread;
 };
+
+const char *pairError(DevicePairingResultStatus status) {
+    using Result = DevicePairingResultStatus;
+    switch (status) {
+        case Result::Paired:
+        case Result::AlreadyPaired: return nullptr;
+        case Result::ConnectionRejected:
+        case Result::RejectedByHandler: return "rejected";
+        case Result::AccessDenied:
+        case Result::AuthenticationNotAllowed: return "permission-denied";
+        case Result::PairingCanceled: return "cancelled";
+        case Result::OperationAlreadyInProgress: return "busy";
+        case Result::AuthenticationTimeout: return "timeout";
+        default: return "pair-failed";
+    }
+}
 
 struct Radio {
     Sint64 mount;
@@ -182,6 +200,7 @@ struct Radio {
     void submit(Sint64 id, const char *name, const void *buf, int n) {
         Lock lock(mutex);
         if (!bt_valid(mode,name,buf,n)) return bt_error(id,"invalid");
+        if (!strcmp(name,"capabilities")) return bt_capabilities(id,mode,true,true);
         if (!strcmp(name,"disconnect")) {
             stop("disconnected");
             bt_text(id,"");
@@ -191,6 +210,8 @@ struct Radio {
             if (!strcmp(name,"status")) bt_text(id,"paused"); else bt_error(id,"paused");
             return;
         }
+        if (!strcmp(name,"pair") && (main.current || !main.queue.empty() || socket))
+            return bt_error(id,"busy");
         Lane &lane = mode == BT_CLASSIC && !strcmp(name,"read") ? reads : main;
         if (&lane == &reads && (!reader || readerEpoch != epoch)) return bt_error(id,"disconnected");
         const size_t limit = mode == BT_CLASSIC ? 5 : 8;
@@ -271,6 +292,12 @@ struct Radio {
         if (mode == BT_BLE && j.name != "connect" && j.name != "scan" && j.name != "status")
             return gatt(j);
 #endif
+        if (j.name == "settings") {
+            auto result = ShellExecuteW(nullptr,L"open",L"ms-settings:bluetooth",nullptr,nullptr,SW_SHOWNORMAL);
+            if (reinterpret_cast<INT_PTR>(result) <= 32) throw "unavailable";
+            bt_text(j.id,"");
+            return;
+        }
         auto adapter = wait(j,BluetoothAdapter::GetDefaultAsync());
         const char *state = "unsupported";
         if (adapter && (mode == BT_BLE ? adapter.IsLowEnergySupported() : adapter.IsClassicSupported())) {
@@ -283,6 +310,21 @@ struct Radio {
 #ifdef BT_GATT_HEADER
         if (mode == BT_BLE) return lowEnergy(j);
 #endif
+        if (j.name == "pair") {
+            auto selector = BluetoothDevice::GetDeviceSelectorFromBluetoothAddress(number(j.data));
+            auto matches = wait(j,DeviceInformation::FindAllAsync(selector));
+            if (matches.Size() != 1) throw "unavailable";
+            auto info = matches.GetAt(0).Pairing();
+            if (!info.IsPaired()) {
+                if (!info.CanPair()) throw "unavailable";
+                // Use the system consent UI. Never register a PIN handler.
+                { Lock lock(mutex); if (j.epoch != epoch) throw "cancelled"; }
+                auto result = wait(j,info.PairAsync());
+                if (auto reason = pairError(result.Status())) throw reason;
+            }
+            bt_text(j.id,"");
+            return;
+        }
         if (j.name == "paired") {
             DeviceList devices;
             auto list = wait(j, DeviceInformation::FindAllAsync(BluetoothDevice::GetDeviceSelectorFromPairingState(true)));

@@ -1,4 +1,5 @@
 #import <Foundation/Foundation.h>
+#import <AppKit/NSWorkspace.h>
 #import <IOBluetooth/IOBluetooth.h>
 #include "bt_protocol.h"
 #ifdef BT_GATT_HEADER
@@ -382,6 +383,8 @@ static void command(void *p, Sint64 id, const char *name, const void *buf, int n
     BTRadio *r = (__bridge BTRadio *)p;
     if (!bt_valid(r.mode,name,buf,n)) return bt_error(id,"invalid");
     if (!strcmp(name,"disconnect")) { [r.session reset:"disconnected"]; bt_text(id,""); return; }
+    // macOS owns PIN entry and confirmation. Hand off to its Bluetooth pane.
+    if (!strcmp(name,"capabilities")) return bt_capabilities(id,r.mode,false,true);
     if (!strcmp(name,"status")) {
         const char *status = "paused";
         if (!r.paused) {
@@ -398,6 +401,14 @@ static void command(void *p, Sint64 id, const char *name, const void *buf, int n
         return;
     }
     if (r.paused) return bt_error(id,"paused");
+    if (!strcmp(name,"pair")) return bt_error(id,"unsupported");
+    if (!strcmp(name,"settings")) {
+        NSString *pane = @"x-apple.systempreferences:com.apple.preference.bluetooth";
+        if (@available(macOS 13, *)) pane = @"x-apple.systempreferences:com.apple.BluetoothSettings";
+        if ([[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:pane]]) bt_text(id,"");
+        else bt_error(id,"unavailable");
+        return;
+    }
     if (!strcmp(name,"paired")) {
         NSMutableArray *list = [NSMutableArray array];
         for (IOBluetoothDevice *peer in [IOBluetoothDevice pairedDevices]) [list addObject:classicRow(peer)];

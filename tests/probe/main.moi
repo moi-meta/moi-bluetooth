@@ -12,14 +12,41 @@
   (expect-raises error? (bluetooth/write! :radio #vu8() 100))
   (expect-raises error? (bluetooth/connect! :radio "no" "" 100)))
 
+;; CPU cost of decoding the actual provider reply, separate from OS/UI latency.
+(defn measure [bytes]
+  (defn sample []
+    (def start (current-time :time-monotonic))
+    (def before (bytes-allocated))
+    (def count
+      (let loop [left 10000 found 0]
+        (if (= left 0) found
+            (loop (- left 1)
+              (if (memq :paired-rfcomm (bluetooth/capabilities bytes)) (+ found 1) found)))))
+    (def allocated (- (bytes-allocated) before))
+    (def elapsed (time-difference (current-time :time-monotonic) start))
+    (expect count => 10000)
+    (cons (+ (* 1000000000 (time-second elapsed)) (time-nanosecond elapsed)) allocated))
+  (sample)
+  (let [runs (map (fn [n] (sample)) '(1 2 3 4 5))]
+    (moi/log-line (format "BENCH Bluetooth capabilities ~a ns ~a bytes per parse (median of 5 x 10000)"
+        (quotient (list-ref (sort < (map car runs)) 2) 10000)
+        (quotient (list-ref (sort < (map cdr runs)) 2) 10000)))))
+
 (defevent update [model event]
   (on :native-service [:radio "ready" sdk]
-    => (unless (bluetooth/status! :radio) (error :probe "missing radio"))
+    => (unless (bluetooth/capabilities! :radio) (error :probe "missing radio"))
+       (unless (bluetooth/status! :radio) (error :probe "missing radio"))
        model)
   (on :service-reply [:radio id :done bytes]
-    => (moi/log-line (string-append "Radio " (utf8->string bytes)))
-       (moi/log-line "PASS package probe")
-       model)
+    => (if (= (bytevector-length bytes) 1)
+           (begin
+             (moi/log-line (format "BENCH Bluetooth modes ~a" (bluetooth/capabilities bytes)))
+             (measure bytes))
+           (moi/log-line (string-append "BENCH Bluetooth status " (utf8->string bytes))))
+       (when (= model 1) (moi/log-line "PASS package probe"))
+       (+ model 1))
+  (on :service-reply [:radio id status bytes]
+    => (error :probe "unexpected radio error" status))
   (else => model))
 
 (defview screen [model]

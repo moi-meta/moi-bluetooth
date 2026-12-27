@@ -32,6 +32,66 @@
         "platforms": "Windows x64, Linux x64 with BlueZ, macOS preview and Android API 26+.",
         "since": "0.1.0"
       },
+      "capabilities!": {
+        "summary": "Query the mounted provider's connection modes and OS actions. This does not prompt, scan or check current power and grants. Use status! for readiness.",
+        "returns": "A request ID or #f. Decode the successful bytes with capabilities.",
+        "example": "(@ :radio)",
+        "parameters": {
+          "key": {
+            "type": "symbol",
+            "description": "Stable service key from the mounted view."
+          }
+        },
+        "platforms": "Windows x64, Linux x64 with BlueZ, macOS preview and Android API 26+.",
+        "since": "0.4.0"
+      },
+      "capabilities": {
+        "summary": "Decode capabilities! for one service. Classic supports :paired-rfcomm and may offer :settings and :pair. Discovery returns :discovery and BLE returns :gatt.",
+        "returns": "A list of symbols. Malformed bytes raise an error.",
+        "example": "(memq :pair (@ bytes))",
+        "parameters": {
+          "bytes": {
+            "type": "bytevector",
+            "description": "The successful reply from capabilities! on the chosen service key."
+          }
+        },
+        "platforms": "Windows x64, Linux x64 with BlueZ, macOS preview and Android API 26+.",
+        "since": "0.4.0"
+      },
+      "open-settings!": {
+        "summary": "Open the system Bluetooth settings from a user action on the Classic key. Recheck status! and paired! after returning.",
+        "returns": "A request ID or #f. Empty success means the OS accepted the handoff. No pairing or permission grant is implied.",
+        "example": "(@ :radio)",
+        "parameters": {
+          "key": {
+            "type": "symbol",
+            "description": "Stable service key from the mounted view."
+          }
+        },
+        "platforms": "Windows x64, Linux x64 with BlueZ, macOS preview and Android API 26+.",
+        "since": "0.4.0"
+      },
+      "pair!": {
+        "summary": "Ask the OS to pair a selected Classic device with user consent. Check :pair first. Requires BLUETOOTH_CONNECT on Android 12+. Use settings on macOS. Cancel with view/cancel-service-command! to stop waiting.",
+        "returns": "A request ID or #f. Empty success means paired or already paired. Refusal, cancellation or timeout can still require a paired! refresh. No socket opens.",
+        "example": "(@ :radio address 60000)",
+        "parameters": {
+          "key": {
+            "type": "symbol",
+            "description": "Stable service key from the mounted view."
+          },
+          "address": {
+            "type": "string",
+            "description": "Classic address selected by the user, such as 00:12:34:56:78:9A."
+          },
+          "timeout-ms": {
+            "type": "integer",
+            "description": "Deadline in milliseconds from 1 through 600000."
+          }
+        },
+        "platforms": "Windows x64, Linux x64 with BlueZ, macOS preview and Android API 26+.",
+        "since": "0.4.0"
+      },
       "paired!": {
         "summary": "List paired Classic devices. Request BLUETOOTH_CONNECT first on Android 12 and later.",
         "returns": "A request ID or #f. Pass successful bytes to devices.",
