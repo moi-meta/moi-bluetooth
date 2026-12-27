@@ -16,4 +16,4 @@ concurrency:
 
 jobs:
   check:
-    uses: moi-meta/moi/.github/workflows/package-check.yml@bba55389b8042fcd04b20d21bb72e73b39adb944
+    uses: moi-meta/moi/.github/workflows/package-check.yml@9a613cd908afcbd6e550e2945d42db7006bb3cbf
